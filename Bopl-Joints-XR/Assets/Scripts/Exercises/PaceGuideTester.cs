@@ -1,3 +1,4 @@
+using BoplJoints.Tracking;
 using BoplJoints.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,58 +6,89 @@ using UnityEngine.InputSystem;
 namespace BoplJoints.Exercises
 {
     /// <summary>
-    /// Test driver for the pace guide until repetition tracking exists: starting an exercise from the menu
-    /// shows the guide, and buttons tell it where the player is.
-    /// Controllers: A = I am down, B = I am up, Menu = back to the menu.
-    /// Keyboard (Editor): Down arrow, Up arrow, Escape.
+    /// Temporary driver until the exercise flow exists: starting an exercise from the menu shows the guide,
+    /// the head-height tracker moves it and the counter shows progress on the trainer board.
+    /// Controllers: A = start the next set after a rest, Menu = back to the menu.
+    /// Keyboard (Editor): Down / Up arrows simulate the player, Space = next set, Escape = menu.
     /// </summary>
     public class PaceGuideTester : MonoBehaviour
     {
         [SerializeField] private PaceGuide guide;
         [SerializeField] private MenuController menu;
+        [SerializeField] private RepetitionTracker tracker;
+        [SerializeField] private RepetitionCounter counter;
 
-        private int repetitions;
+        private bool waitingForNextSet;
+        private bool running;
 
         private void OnEnable()
         {
             menu.ExerciseStarted += OnExerciseStarted;
-            guide.RepetitionCompleted += OnRepetitionCompleted;
+            counter.SetCompleted += OnSetCompleted;
+            counter.ExerciseCompleted += OnExerciseCompleted;
         }
 
         private void OnDisable()
         {
             menu.ExerciseStarted -= OnExerciseStarted;
-            guide.RepetitionCompleted -= OnRepetitionCompleted;
+            counter.SetCompleted -= OnSetCompleted;
+            counter.ExerciseCompleted -= OnExerciseCompleted;
         }
 
-        private void Start() => guide.gameObject.SetActive(false);
+        private void Start()
+        {
+            guide.gameObject.SetActive(false);
+            counter.Hide();
+        }
 
         private void OnExerciseStarted(ExerciseRequest request)
         {
-            repetitions = 0;
+            running = true;
+            waitingForNextSet = false;
             guide.gameObject.SetActive(true);
+            tracker.Begin();
+            counter.Begin(request);
             guide.Begin();
-            Debug.Log($"Pace guide test: {request.Exercise.DisplayName}, {request.Sets} x {request.Repetitions}");
         }
 
-        private void OnRepetitionCompleted()
+        private void OnSetCompleted(int set)
         {
-            repetitions++;
-            Debug.Log($"Pace guide test: repetition {repetitions} done");
+            guide.Stop();
+            tracker.Stop();
+            waitingForNextSet = true;
+            counter.ShowMessage($"Set {set} done! Take a rest.\nPress A when you are ready.");
+        }
+
+        private void OnExerciseCompleted()
+        {
+            guide.Stop();
+            tracker.Stop();
+            counter.ShowMessage("Exercise complete. Well done!\nPress Menu to finish.");
         }
 
         private void Update()
         {
-            if (guide.CurrentPhase == PaceGuide.Phase.Idle) return;
+            if (!running) return;
             var keyboard = Keyboard.current;
 
-            if (OVRInput.GetDown(OVRInput.Button.One) || (keyboard != null && keyboard.downArrowKey.wasPressedThisFrame))
-                guide.PlayerReachedBottom();
-            if (OVRInput.GetDown(OVRInput.Button.Two) || (keyboard != null && keyboard.upArrowKey.wasPressedThisFrame))
-                guide.PlayerReachedTop();
+            if (keyboard != null && keyboard.downArrowKey.wasPressedThisFrame) guide.PlayerReachedBottom();
+            if (keyboard != null && keyboard.upArrowKey.wasPressedThisFrame) guide.PlayerReachedTop();
+
+            bool next = OVRInput.GetDown(OVRInput.Button.One) || (keyboard != null && keyboard.spaceKey.wasPressedThisFrame);
+            if (waitingForNextSet && next && counter.NextSet())
+            {
+                waitingForNextSet = false;
+                tracker.Begin();
+                guide.Begin();
+            }
+
             if (OVRInput.GetDown(OVRInput.Button.Start) || (keyboard != null && keyboard.escapeKey.wasPressedThisFrame))
             {
+                running = false;
+                waitingForNextSet = false;
                 guide.Stop();
+                tracker.Stop();
+                counter.Hide();
                 guide.gameObject.SetActive(false);
                 menu.ShowMain();
             }

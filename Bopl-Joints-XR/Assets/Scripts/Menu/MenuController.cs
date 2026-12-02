@@ -71,6 +71,9 @@ namespace BoplJoints.UI
         /// <summary>Raised when the player starts an exercise from the setup screen.</summary>
         public event Action<ExerciseRequest> ExerciseStarted;
 
+        /// <summary>Raised when the player presses Calibrate. The menu hides itself first.</summary>
+        public event Action CalibrationRequested;
+
         public ExerciseRequestEvent OnStartExercise => onStartExercise;
 
         private ExerciseDefinition selected;
@@ -82,7 +85,7 @@ namespace BoplJoints.UI
             startButton.onClick.AddListener(ShowSelection);
             settingsButton.onClick.AddListener(ShowSettings);
             exitButton.onClick.AddListener(ExitGame);
-            calibrateButton.interactable = false; // calibration comes with repetition tracking
+            calibrateButton.onClick.AddListener(RequestCalibration);
 
             foreach (var card in cards)
             {
@@ -107,7 +110,17 @@ namespace BoplJoints.UI
             readyBackButton.onClick.AddListener(ShowMain);
         }
 
-        private void Start() => ShowMain();
+        private void Start()
+        {
+            calibrateButton.interactable = CalibrationRequested != null;
+            ShowMain();
+        }
+
+        private void RequestCalibration()
+        {
+            HideAll();
+            CalibrationRequested?.Invoke();
+        }
 
         public void ShowMain() => ShowOnly(mainPanel);
 
