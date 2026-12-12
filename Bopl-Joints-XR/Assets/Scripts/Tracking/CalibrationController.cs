@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using BoplJoints.Heist;
 using BoplJoints.UI;
 using TMPro;
 using UnityEngine;
@@ -9,11 +11,14 @@ namespace BoplJoints.Tracking
     /// <summary>
     /// Calibration screen: measures the head height standing and sitting on the real chair.
     /// Each measure is the average over a short moment so a small movement does not spoil it.
+    /// With a platform chair it also places the virtual chair on the real one.
     /// </summary>
     public class CalibrationController : MonoBehaviour
     {
         [SerializeField] private MenuController menu;
         [SerializeField] private HeadHeight head;
+        [Tooltip("Optional: chair to match with the real one.")]
+        [SerializeField] private PlatformChair chair;
 
         [Header("UI")]
         [SerializeField] private GameObject panel;
@@ -23,6 +28,7 @@ namespace BoplJoints.Tracking
         [SerializeField] private Button confirmButton;
         [SerializeField] private TMP_Text confirmLabel;
         [SerializeField] private Button cancelButton;
+        [SerializeField] private TMP_Text cancelLabel;
 
         [SerializeField] private float measureSeconds = 1.0f;
 
@@ -31,6 +37,7 @@ namespace BoplJoints.Tracking
         private Step step;
         private float standing;
         private bool measuring;
+        private Action onFinished;
 
         private void OnEnable() => menu.CalibrationRequested += Open;
         private void OnDisable() => menu.CalibrationRequested -= Open;
@@ -38,12 +45,20 @@ namespace BoplJoints.Tracking
         private void Awake()
         {
             confirmButton.onClick.AddListener(OnConfirm);
-            cancelButton.onClick.AddListener(Close);
+            cancelButton.onClick.AddListener(OnCancel);
             panel.SetActive(false);
+        }
+
+        /// <summary>Opens the calibration and calls back when it is done. Cancelling goes back to the menu.</summary>
+        public void Run(Action finished)
+        {
+            Open();
+            onFinished = finished;
         }
 
         private void Open()
         {
+            onFinished = null;
             panel.SetActive(true);
             GoTo(Step.Standing);
             resultText.text = PlayerCalibration.IsCalibrated
@@ -51,12 +66,28 @@ namespace BoplJoints.Tracking
                 : "Not calibrated yet";
         }
 
+        private void OnCancel()
+        {
+            if (step == Step.Done)
+            {
+                resultText.text = string.Empty;
+                GoTo(Step.Standing);
+                return;
+            }
+            onFinished = null;
+            Close();
+        }
+
         private void Close()
         {
             StopAllCoroutines();
             measuring = false;
+            confirmButton.interactable = true;
             panel.SetActive(false);
-            menu.ShowMain();
+            var finished = onFinished;
+            onFinished = null;
+            if (finished != null) finished();
+            else menu.ShowMain();
         }
 
         private void OnConfirm()
@@ -73,19 +104,27 @@ namespace BoplJoints.Tracking
             instructionText.text = "Hold still...";
             float sum = 0f;
             int samples = 0;
-            for (float t = 0f; t < measureSeconds; t += Time.deltaTime)
+            Vector3 eyes = Vector3.zero, forward = Vector3.zero;
+            for (float t = 0f; t < measureSeconds || samples == 0; t += Time.deltaTime)
             {
                 sum += head.Raw;
+                if (chair != null)
+                {
+                    eyes += chair.Eyes.position;
+                    forward += Vector3.ProjectOnPlane(chair.Eyes.forward, Vector3.up).normalized;
+                }
                 samples++;
                 yield return null;
             }
-            float value = samples > 0 ? sum / samples : head.Raw;
+            float value = sum / samples;
+            eyes /= samples;
             measuring = false;
             confirmButton.interactable = true;
 
             if (step == Step.Standing)
             {
                 standing = value;
+                if (chair != null) chair.AlignStanding(eyes, forward);
                 GoTo(Step.Seated);
                 resultText.text = $"Standing: {standing:F2} m";
                 yield break;
@@ -94,6 +133,7 @@ namespace BoplJoints.Tracking
             if (PlayerCalibration.IsValid(standing, value))
             {
                 PlayerCalibration.Save(standing, value);
+                if (chair != null) chair.AlignSeated(eyes, forward, value);
                 GoTo(Step.Done);
                 resultText.text = $"Standing: {standing:F2} m   Seated: {value:F2} m";
             }
@@ -107,6 +147,7 @@ namespace BoplJoints.Tracking
         private void GoTo(Step next)
         {
             step = next;
+            if (cancelLabel != null) cancelLabel.text = next == Step.Done ? "Do it again" : "Cancel";
             switch (next)
             {
                 case Step.Standing:
@@ -121,7 +162,9 @@ namespace BoplJoints.Tracking
                     break;
                 case Step.Done:
                     stepText.text = "Calibration done";
-                    instructionText.text = "You can stand up. The exercises will use these heights.";
+                    instructionText.text = chair != null
+                        ? "Look down: the chair should match your real one. If it doesn't, do it again."
+                        : "You can stand up. The exercises will use these heights.";
                     confirmLabel.text = "Done";
                     break;
             }

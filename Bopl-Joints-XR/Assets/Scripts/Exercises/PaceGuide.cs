@@ -48,6 +48,15 @@ namespace BoplJoints.Exercises
         public float TopHeight => topHeight;
         public float BottomHeight => bottomHeight;
 
+        /// <summary>Keeps the guide at the top: the next repetition does not start and going down does not count yet.</summary>
+        public bool HoldTop { get; set; }
+        /// <summary>Keeps the guide at the bottom even when the player is already there.</summary>
+        public bool HoldBottom { get; set; }
+        /// <summary>The player has reached the bottom in the current repetition.</summary>
+        public bool IsPlayerDown => playerIsDown;
+
+        private bool IsWaitingToStart => HoldTop && CurrentPhase == Phase.GoingDown && Mathf.Approximately(currentHeight, topHeight);
+
         private bool playerIsDown;
         private bool playerIsUp = true;
         private float currentHeight;
@@ -85,10 +94,9 @@ namespace BoplJoints.Exercises
         /// <summary>Call when the player reaches the bottom of the movement.</summary>
         public void PlayerReachedBottom()
         {
-            if (CurrentPhase == Phase.Idle) return;
+            if (CurrentPhase == Phase.Idle || IsWaitingToStart) return;
             playerIsDown = true;
             playerIsUp = false;
-            if (CurrentPhase == Phase.WaitingDown) CurrentPhase = Phase.GoingUp;
         }
 
         /// <summary>Call when the player is standing again.</summary>
@@ -104,11 +112,14 @@ namespace BoplJoints.Exercises
             switch (CurrentPhase)
             {
                 case Phase.GoingDown:
-                    if (MoveTowards(bottomHeight))
+                    if (!IsWaitingToStart && MoveTowards(bottomHeight))
                     {
-                        CurrentPhase = playerIsDown ? Phase.GoingUp : Phase.WaitingDown;
+                        CurrentPhase = Phase.WaitingDown;
                         ReachedBottom?.Invoke();
                     }
+                    break;
+                case Phase.WaitingDown:
+                    if (playerIsDown && !HoldBottom) CurrentPhase = Phase.GoingUp;
                     break;
                 case Phase.GoingUp:
                     if (MoveTowards(topHeight))
@@ -120,7 +131,7 @@ namespace BoplJoints.Exercises
                     break;
             }
 
-            bool hovering = CurrentPhase != Phase.GoingDown && CurrentPhase != Phase.GoingUp;
+            bool hovering = IsWaitingToStart || (CurrentPhase != Phase.GoingDown && CurrentPhase != Phase.GoingUp);
             PlaceBee(hovering ? Mathf.Sin(Time.time * hoverFrequency * 2f * Mathf.PI) * hoverAmplitude : 0f);
             FlapWings();
         }

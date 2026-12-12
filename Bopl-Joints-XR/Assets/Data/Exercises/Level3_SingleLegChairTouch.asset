@@ -22,6 +22,7 @@ MonoBehaviour:
   - Lower your bottom down to the chair and touch it briefly. Do not sit down.
   - Rise back up again.
   singleLeg: 1
+  platformStaysStill: 1
   defaultRepetitions: 8
   defaultSets: 3
   downHint: On your {leg} leg, touch the chair. Don't sit down.

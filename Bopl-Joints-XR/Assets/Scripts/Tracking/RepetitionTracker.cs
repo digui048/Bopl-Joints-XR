@@ -25,6 +25,8 @@ namespace BoplJoints.Tracking
         public bool IsTracking { get; private set; }
         public float StandingHeight => standing;
         public float TouchHeight => touch;
+        /// <summary>The player is standing up straight (only while tracking).</summary>
+        public bool IsStanding => IsTracking && head.Current >= standing - upTolerance;
 
         /// <summary>
         /// Starts tracking with the saved calibration, or with an estimate from the current height if there is none.

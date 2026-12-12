@@ -36,6 +36,9 @@ namespace BoplJoints.Tracking
         public int RepetitionsPerSet { get; private set; }
         public int Sets { get; private set; }
 
+        /// <summary>Shown instead of the movement hint while it is not empty.</summary>
+        public string HintOverride { get; set; }
+
         private float praiseUntil;
         private string praiseText;
         private bool counting;
@@ -113,6 +116,7 @@ namespace BoplJoints.Tracking
         {
             if (!counting) return;
             if (Time.time < praiseUntil) hintText.text = praiseText;
+            else if (!string.IsNullOrEmpty(HintOverride)) hintText.text = HintOverride;
             else
                 hintText.text = guide.CurrentPhase == PaceGuide.Phase.GoingUp || guide.CurrentPhase == PaceGuide.Phase.WaitingUp
                     ? standUpHint

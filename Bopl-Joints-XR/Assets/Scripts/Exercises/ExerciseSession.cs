@@ -1,4 +1,5 @@
 using System.Text;
+using BoplJoints.Heist;
 using BoplJoints.Tracking;
 using BoplJoints.UI;
 using TMPro;
@@ -12,16 +13,22 @@ namespace BoplJoints.Exercises
     /// Runs one exercise from start to end: instructions, sets with the pace guide, rests between sets,
     /// pause at any moment and a summary with a knee check. Completing every set unlocks the next level,
     /// unless the player reports pain. The player always decides when to go on.
+    /// With a platform ride, rests happen in the safe rooms and the exercise ends in the gem room.
     /// </summary>
     public class ExerciseSession : MonoBehaviour
     {
-        private enum State { Idle, Instructions, Exercising, Resting, Summary }
+        private enum State { Idle, Instructions, Exercising, Travelling, Resting, Summary }
 
         [Header("Systems")]
         [SerializeField] private MenuController menu;
         [SerializeField] private PaceGuide guide;
         [SerializeField] private RepetitionTracker tracker;
         [SerializeField] private RepetitionCounter counter;
+
+        [Header("Heist (optional)")]
+        [SerializeField] private PlatformRide ride;
+        [SerializeField] private PlatformChair chair;
+        [SerializeField] private CalibrationController calibration;
 
         [Header("Instructions")]
         [SerializeField] private GameObject instructionsPanel;
@@ -102,10 +109,18 @@ namespace BoplJoints.Exercises
 
         private void Open(ExerciseRequest newRequest)
         {
+            // The real chair may have moved since last time: match it once per session before exercising.
+            if (chair != null && !chair.IsPlaced)
+            {
+                calibration.Run(() => Open(newRequest));
+                return;
+            }
+
             request = newRequest;
             completedSets = 0;
             paused = false;
             StopMovement();
+            if (ride != null) ride.Prepare(request);
             counter.Hide();
             guide.gameObject.SetActive(false);
 
@@ -135,8 +150,16 @@ namespace BoplJoints.Exercises
         {
             completedSets = set;
             StopMovement();
-            counter.ShowMessage("Rest time");
             restTitle.text = $"Set {set} of {request.Sets} done. Great work!";
+            if (ride == null) { Rest(); return; }
+            counter.ShowMessage("Well done! To the safe room...");
+            state = State.Travelling;
+            ride.RideToSafeRoom(set, Rest);
+        }
+
+        private void Rest()
+        {
+            counter.ShowMessage("Rest time");
             state = State.Resting;
             ShowPanel(restPanel);
         }
@@ -154,7 +177,9 @@ namespace BoplJoints.Exercises
             completedSets = request.Sets;
             StopMovement();
             counter.ShowMessage("Exercise complete!");
-            ShowSummary(true);
+            if (ride == null) { ShowSummary(true); return; }
+            state = State.Travelling;
+            ride.RideToGem(() => ShowSummary(true));
         }
 
         private void ShowSummary(bool allSetsDone)
@@ -205,6 +230,7 @@ namespace BoplJoints.Exercises
             StopMovement();
             counter.Hide();
             guide.gameObject.SetActive(false);
+            if (ride != null) ride.ReturnToStart();
             ShowPanel(null);
             menu.ShowMain();
         }
@@ -237,6 +263,7 @@ namespace BoplJoints.Exercises
                 case State.Instructions: ShowPanel(instructionsPanel); break;
                 case State.Resting: ShowPanel(restPanel); break;
                 case State.Exercising: ShowPanel(null); StartMovement(); break;
+                case State.Travelling: ShowPanel(null); ride.ResumeTravel(); break;
             }
         }
 
@@ -246,12 +273,14 @@ namespace BoplJoints.Exercises
         {
             tracker.Begin();
             guide.Begin();
+            if (ride != null) ride.StartRepetition();
         }
 
         private void StopMovement()
         {
             guide.Stop();
             tracker.Stop();
+            if (ride != null) ride.Pause();
         }
 
         private string LegName() => request.AffectedKnee == KneeSide.Left ? "left" : "right";

@@ -26,6 +26,9 @@ namespace BoplJoints.Exercises
         [Tooltip("True when the exercise works one leg: the affected knee setting decides which one.")]
         [SerializeField] private bool singleLeg;
 
+        [Tooltip("True when the platform must stay still during the whole repetition (balance on one leg).")]
+        [SerializeField] private bool platformStaysStill;
+
         [SerializeField, Range(1, 20)] private int defaultRepetitions = 8;
         [SerializeField, Range(1, 6)] private int defaultSets = 3;
 
@@ -39,6 +42,7 @@ namespace BoplJoints.Exercises
         public string Summary => summary;
         public string[] Steps => steps;
         public bool SingleLeg => singleLeg;
+        public bool PlatformStaysStill => platformStaysStill;
         public int DefaultRepetitions => defaultRepetitions;
         public int DefaultSets => defaultSets;
         public string DownHint => downHint;
