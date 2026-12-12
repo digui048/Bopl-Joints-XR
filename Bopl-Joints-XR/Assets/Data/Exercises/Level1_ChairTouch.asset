@@ -24,3 +24,5 @@ MonoBehaviour:
   singleLeg: 0
   defaultRepetitions: 8
   defaultSets: 3
+  downHint: Lower yourself and touch the chair. Don't sit down.
+  upHint: Now stand up

@@ -39,6 +39,21 @@ namespace BoplJoints.Tracking
         private float praiseUntil;
         private string praiseText;
         private bool counting;
+        private string defaultDownHint;
+        private string defaultUpHint;
+
+        private void Awake()
+        {
+            defaultDownHint = goDownHint;
+            defaultUpHint = standUpHint;
+        }
+
+        /// <summary>Uses exercise-specific hints; null or empty keeps the default one.</summary>
+        public void SetHints(string down, string up)
+        {
+            goDownHint = string.IsNullOrEmpty(down) ? defaultDownHint : down;
+            standUpHint = string.IsNullOrEmpty(up) ? defaultUpHint : up;
+        }
 
         private void OnEnable() => guide.RepetitionCompleted += OnRepetition;
         private void OnDisable() => guide.RepetitionCompleted -= OnRepetition;

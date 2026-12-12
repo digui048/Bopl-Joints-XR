@@ -29,6 +29,10 @@ namespace BoplJoints.Exercises
         [SerializeField, Range(1, 20)] private int defaultRepetitions = 8;
         [SerializeField, Range(1, 6)] private int defaultSets = 3;
 
+        [Header("Hints on the trainer board ({leg} = left or right)")]
+        [SerializeField] private string downHint;
+        [SerializeField] private string upHint;
+
         public int Level => level;
         public string DisplayName => displayName;
         public int NhsExerciseNumber => nhsExerciseNumber;
@@ -37,5 +41,7 @@ namespace BoplJoints.Exercises
         public bool SingleLeg => singleLeg;
         public int DefaultRepetitions => defaultRepetitions;
         public int DefaultSets => defaultSets;
+        public string DownHint => downHint;
+        public string UpHint => upHint;
     }
 }

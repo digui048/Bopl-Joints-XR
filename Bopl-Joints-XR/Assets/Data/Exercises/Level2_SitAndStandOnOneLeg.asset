@@ -23,3 +23,5 @@ MonoBehaviour:
   singleLeg: 1
   defaultRepetitions: 8
   defaultSets: 3
+  downHint: Sit down slowly using both legs
+  upHint: Stand up using your {leg} leg
