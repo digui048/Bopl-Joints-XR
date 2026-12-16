@@ -7,7 +7,7 @@ namespace BoplJoints.Heist
     /// The museum moves towards the player instead of the player moving through it, so the platform, the menu
     /// and the real chair always stay aligned. The route is: safe room, one corridor tile per repetition,
     /// safe room... and the gem room at the end. What is left behind moves away until the dark fog hides it, and
-    /// only then is it reused ahead.
+    /// only then is it reused ahead. In each stretch the tiles take turns: laser, camera, laser...
     /// </summary>
     public class MuseumCorridor : MonoBehaviour
     {
@@ -41,12 +41,15 @@ namespace BoplJoints.Heist
             public int Module;
             public float Start;
             public float Length;
+            public bool Camera;
         }
 
         private readonly List<Segment> route = new List<Segment>();
         private readonly List<float> roomStarts = new List<float>();
         private readonly List<float> setStarts = new List<float>();
         private Transform[] modules;
+        private SecurityLaser[] moduleLasers;
+        private SecurityCamera[] moduleCameras;
         private int[] shownSegment;
         private float gemRoomStart;
 
@@ -69,6 +72,13 @@ namespace BoplJoints.Heist
             safeRooms.CopyTo(modules, 0);
             tiles.CopyTo(modules, safeRooms.Length);
             modules[modules.Length - 1] = gemRoom;
+            moduleLasers = new SecurityLaser[modules.Length];
+            moduleCameras = new SecurityCamera[modules.Length];
+            for (int i = 0; i < modules.Length; i++)
+            {
+                moduleLasers[i] = modules[i].GetComponentInChildren<SecurityLaser>(true);
+                moduleCameras[i] = modules[i].GetComponentInChildren<SecurityCamera>(true);
+            }
             shownSegment = new int[modules.Length];
             Build(tiles.Length, 1);
         }
@@ -87,7 +97,7 @@ namespace BoplJoints.Heist
                 Add(set == 0 ? 0 : 1 + (set - 1) % (safeRooms.Length - 1), safeRoomLength, ref z);
                 setStarts.Add(z);
                 for (int i = 0; i < repetitions; i++)
-                    Add(safeRooms.Length + tile++ % tiles.Length, tileLength, ref z);
+                    Add(safeRooms.Length + tile++ % tiles.Length, tileLength, ref z, i % 2 == 1);
             }
             gemRoomStart = z;
             Add(modules.Length - 1, gemRoomLength, ref z);
@@ -167,9 +177,9 @@ namespace BoplJoints.Heist
             return all;
         }
 
-        private void Add(int module, float length, ref float z)
+        private void Add(int module, float length, ref float z, bool camera = false)
         {
-            route.Add(new Segment { Module = module, Start = z, Length = length });
+            route.Add(new Segment { Module = module, Start = z, Length = length, Camera = camera });
             z += length;
         }
 
@@ -186,11 +196,20 @@ namespace BoplJoints.Heist
             {
                 bool show = shownSegment[i] >= 0;
                 if (modules[i].gameObject.activeSelf != show) modules[i].gameObject.SetActive(show);
-                if (show) SetZ(modules[i], route[shownSegment[i]].Start);
+                if (!show) continue;
+                SetZ(modules[i], route[shownSegment[i]].Start);
+                bool camera = route[shownSegment[i]].Camera;
+                SetActive(moduleCameras[i], camera);
+                SetActive(moduleLasers[i], !camera);
             }
             if (shutter == null) return;
             shutter.gameObject.SetActive(Position < viewDistance);
             SetZ(shutter, 0f);
+        }
+
+        private static void SetActive(Component part, bool active)
+        {
+            if (part != null && part.gameObject.activeSelf != active) part.gameObject.SetActive(active);
         }
 
         private void SetZ(Transform module, float routePosition)
