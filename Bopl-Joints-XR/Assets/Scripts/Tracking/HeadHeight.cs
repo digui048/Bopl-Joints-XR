@@ -23,6 +23,12 @@ namespace BoplJoints.Tracking
         /// <summary>Unsmoothed head height in metres.</summary>
         public float Raw => SimulatedHeight >= 0f ? SimulatedHeight : centerEye.position.y - trackingSpace.position.y;
 
+        /// <summary>Position of the eyes in the world.</summary>
+        public Vector3 EyePosition => centerEye.position;
+
+        /// <summary>Height of the real floor in the world.</summary>
+        public float FloorHeight => trackingSpace.position.y;
+
         /// <summary>Override for tests in the Editor without a headset. Negative = use the headset.</summary>
         public float SimulatedHeight { get; set; } = -1f;
 
