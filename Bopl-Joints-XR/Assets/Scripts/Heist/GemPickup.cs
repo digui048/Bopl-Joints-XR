@@ -48,12 +48,18 @@ namespace BoplJoints.Heist
         private bool offered;
         private bool taken;
         private bool paused;
+        private bool initialised;
 
         /// <summary>True while the gem waits in front of the player to be taken.</summary>
         public bool IsWaiting => offered && !taken;
 
-        private void Awake()
+        private void Awake() => Init();
+
+        // The gem room starts switched off, so the session may reset the gem before its Awake has run.
+        private void Init()
         {
+            if (initialised) return;
+            initialised = true;
             home = transform.parent;
             restPosition = transform.localPosition;
             restRotation = transform.localRotation;
@@ -88,6 +94,7 @@ namespace BoplJoints.Heist
         /// <summary>Back on its pedestal.</summary>
         public void ResetGem()
         {
+            Init();
             if (routine != null) StopCoroutine(routine);
             routine = null;
             onTaken = null;

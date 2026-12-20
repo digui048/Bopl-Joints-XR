@@ -8,15 +8,15 @@ namespace BoplJoints.Heist
 {
     /// <summary>
     /// Drives the platform during an exercise. One repetition is one checkpoint: the platform brakes before the
-    /// laser or camera of the security posts and waits, glides under it while the player is down, and an eye
-    /// scanner comes down that opens the way when the player stands up fully. When the platform stays still
-    /// (one leg), the laser or the camera light sweeps over the player instead. Rising into it sets off the
+    /// laser or camera of the security posts and waits, glides under it while the player is down, and moves on
+    /// once the player has stood up again. When the platform stays still (one leg), the laser or the camera
+    /// light sweeps over the player instead. Rising into it sets off the
     /// alarm: the platform rolls back to the checkpoint and the repetition starts again.
     /// It never sets a tempo, and it never moves while the player works on one leg.
     /// </summary>
     public class PlatformRide : MonoBehaviour
     {
-        private enum State { Idle, Approaching, Waiting, Gliding, Standing, Scanning, Leaving, Travelling, Alarm }
+        private enum State { Idle, Approaching, Waiting, Gliding, Standing, Leaving, Travelling, Alarm }
 
         [SerializeField] private MuseumCorridor corridor;
         [SerializeField] private PaceGuide guide;
@@ -26,7 +26,6 @@ namespace BoplJoints.Heist
         [SerializeField] private ScreenFade fade;
         [FormerlySerializedAs("lasers")]
         [SerializeField] private SecurityGates security;
-        [SerializeField] private EyeScanner scanner;
 
         [Header("Ride between checkpoints")]
         [SerializeField] private float rideSpeed = 0.6f;
@@ -49,10 +48,6 @@ namespace BoplJoints.Heist
         [Tooltip("Speed of the laser or light going back to its posts after an alarm (m/s).")]
         [SerializeField] private float sweepReturnSpeed = 1f;
 
-        [Header("Eye scanner")]
-        [Tooltip("Distance from the eyes to the lens of the scanner (m).")]
-        [SerializeField] private float scannerDistance = 0.5f;
-
         [Header("Pause before moving on (s)")]
         [SerializeField] private float leaveDelay = 0.4f;
         [Tooltip("Longer on single-leg exercises, so both feet are on the floor before the platform moves.")]
@@ -64,7 +59,6 @@ namespace BoplJoints.Heist
         [SerializeField] private string stayDownHint = "Stay low...";
         [SerializeField] private string retryHint = "Stay low until the laser passes";
         [SerializeField] private string cameraRetryHint = "Stay low until the light passes";
-        [SerializeField] private string grantedHint = "Access granted";
 
         private State state = State.Idle;
         private ExerciseRequest request;
@@ -72,15 +66,12 @@ namespace BoplJoints.Heist
         private float travelTarget;
         private Action onArrived;
         private bool paused;
-        private bool startPending;
         private SecurityGate gate;
         private SecurityGate returningGate;
         private float sweep = -1f;
         private float sweepDistance;
         private float alarmUntil;
         private string retryText;
-        private Vector3 standingEyes;
-        private bool scannerDeployed;
 
         /// <summary>Raised when the player touches a laser or a camera light.</summary>
         public event Action AlarmRaised;
@@ -117,12 +108,9 @@ namespace BoplJoints.Heist
             counter.HintOverride = retryText ?? ridingHint;
             retryText = null;
             sweep = -1f;
-            // A scanner that did not read the eye (after a pause or an alarm) goes back up first.
-            if (scanner != null && !scanner.Granted) scanner.Retract();
-            scannerDeployed = false;
             gate = security != null ? security.Nearest(CurrentPostZ) : null;
+            corridor.MoveTo(CurrentPost - stopBefore - Reach, rideSpeed, rideAcceleration);
             state = State.Approaching;
-            startPending = true;
         }
 
         /// <summary>Rides to the safe room after a set (1 = first set) and then calls back.</summary>
@@ -136,8 +124,7 @@ namespace BoplJoints.Heist
         {
             corridor.Halt();
             paused = true;
-            // The scanner stays: at the end of a set it still opens the way, and after a pause it goes back up.
-            if (state != State.Travelling) GoIdle(false);
+            if (state != State.Travelling) GoIdle();
         }
 
         /// <summary>Goes on with a trip to a room after a pause.</summary>
@@ -162,8 +149,6 @@ namespace BoplJoints.Heist
 
         private bool TouchesGate => security != null && security.Touches(gate);
 
-        private bool ScannerClear => scanner == null || scanner.IsClear;
-
         private void Travel(float position, Action arrived)
         {
             guide.HoldTop = true;
@@ -172,8 +157,6 @@ namespace BoplJoints.Heist
             onArrived = arrived;
             travelTarget = position;
             leaveAt = Time.time + CurrentLeaveDelay;
-            // The player has stood up: the scanner opens the way before the platform leaves.
-            if (scanner != null && scanner.Busy) scanner.Scan();
             state = State.Travelling;
         }
 
@@ -185,18 +168,8 @@ namespace BoplJoints.Heist
             if (state != State.Standing) return;
             guide.HoldTop = true;
             leaveAt = Time.time + CurrentLeaveDelay;
-            if (scanner != null)
-            {
-                DeployScanner();
-                scanner.Scan();
-                counter.HintOverride = null;
-                state = State.Scanning;
-            }
-            else
-            {
-                counter.HintOverride = ridingHint;
-                state = State.Leaving;
-            }
+            counter.HintOverride = ridingHint;
+            state = State.Leaving;
         }
 
         private void Update()
@@ -205,17 +178,10 @@ namespace BoplJoints.Heist
             switch (state)
             {
                 case State.Approaching:
-                    if (startPending)
-                    {
-                        if (!ScannerClear) break;
-                        startPending = false;
-                        corridor.MoveTo(CurrentPost - stopBefore - Reach, rideSpeed, rideAcceleration);
-                    }
                     if (corridor.IsMoving) break;
                     counter.HintOverride = standHint;
                     if (!tracker.IsStanding) break;
                     counter.HintOverride = null;
-                    standingEyes = head.EyePosition;
                     guide.HoldTop = false;
                     guide.HoldBottom = GlidesWhileDown || gate != null;
                     state = GlidesWhileDown ? State.Waiting : State.Standing;
@@ -223,10 +189,7 @@ namespace BoplJoints.Heist
 
                 case State.Waiting:
                     if (!IsUnderGates) break;
-                    float glideEnd = CurrentPost + stopAfter + Reach;
-                    corridor.MoveTo(glideEnd, glideSpeed, glideAcceleration);
-                    // Comes down while the player passes under, where they will be when the platform stops.
-                    DeployScanner(glideEnd - corridor.Position);
+                    corridor.MoveTo(CurrentPost + stopAfter + Reach, glideSpeed, glideAcceleration);
                     counter.HintOverride = null;
                     state = State.Gliding;
                     break;
@@ -236,7 +199,6 @@ namespace BoplJoints.Heist
                     if (guide.IsPlayerDown) counter.HintOverride = stayDownHint;
                     if (corridor.IsMoving) break;
                     guide.HoldBottom = false;
-                    DeployScanner();
                     state = State.Standing;
                     break;
 
@@ -246,11 +208,6 @@ namespace BoplJoints.Heist
                     if (!guideStillDown) counter.HintOverride = null;
                     break;
 
-                case State.Scanning:
-                    if (scanner.Granted) counter.HintOverride = grantedHint;
-                    if (scanner.Granted && scanner.IsClear && Time.time >= leaveAt) StartRepetition();
-                    break;
-
                 case State.Leaving:
                     if (Time.time >= leaveAt) StartRepetition();
                     break;
@@ -258,7 +215,7 @@ namespace BoplJoints.Heist
                 case State.Travelling:
                     if (leaveAt > 0f)
                     {
-                        if (Time.time < leaveAt || !ScannerClear) break;
+                        if (Time.time < leaveAt) break;
                         leaveAt = 0f;
                         corridor.MoveTo(travelTarget, rideSpeed, rideAcceleration);
                     }
@@ -304,21 +261,9 @@ namespace BoplJoints.Heist
             gate.Slide = Mathf.SmoothStep(0f, sweepDistance, sweep);
             if (TouchesGate) { RaiseAlarm(); return true; }
             if (guide.IsPlayerDown) counter.HintOverride = stayDownHint;
-            // The scanner comes down once the laser or light has passed its place.
-            if (gate.BeamZ + gate.Reach < standingEyes.z + scannerDistance - 0.1f) DeployScanner();
             // Once it is behind the head the player may rise.
             if (gate.BeamZ + gate.Reach < head.EyePosition.z - sweepPastEyes * 0.5f) guide.HoldBottom = false;
             return sweep < 1f;
-        }
-
-        // Comes down in front of the eyes, at their standing height. 'Ahead' is how far the platform has yet to go.
-        private void DeployScanner(float ahead = 0f)
-        {
-            if (scanner == null || scannerDeployed) return;
-            scannerDeployed = true;
-            float y = head.FloorHeight + tracker.StandingHeight;
-            var lens = new Vector3(standingEyes.x, y, standingEyes.z + scannerDistance + ahead);
-            scanner.Deploy(lens, gate != null ? gate.transform.parent : null);
         }
 
         private void RaiseAlarm()
@@ -326,8 +271,6 @@ namespace BoplJoints.Heist
             corridor.Halt();
             guide.Stop();
             tracker.Stop();
-            if (scanner != null) scanner.Retract();
-            scannerDeployed = false;
             security.RaiseAlarm(gate);
             counter.HintOverride = gate is SecurityCamera ? cameraRetryHint : retryHint;
             alarmUntil = Time.time + security.AlarmSeconds;
@@ -335,12 +278,9 @@ namespace BoplJoints.Heist
             AlarmRaised?.Invoke();
         }
 
-        private void GoIdle(bool hideScanner = true)
+        private void GoIdle()
         {
             if (security != null) security.StopAlarm();
-            if (hideScanner && scanner != null) scanner.Hide();
-            scannerDeployed = false;
-            startPending = false;
             if (gate != null) gate.Slide = 0f;
             gate = returningGate = null;
             retryText = null;
