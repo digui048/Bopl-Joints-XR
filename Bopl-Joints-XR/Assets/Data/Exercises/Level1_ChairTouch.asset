@@ -22,7 +22,12 @@ MonoBehaviour:
   - Touch the chair briefly with your bottom. Do not sit down.
   - Rise up again.
   singleLeg: 0
+  platformStaysStill: 0
   defaultRepetitions: 8
   defaultSets: 3
   downHint: Lower yourself and touch the chair. Don't sit down.
   upHint: Now stand up
+  gemName: Red Ruby
+  briefing: The Red Ruby waits in the vault. Get low under the lasers and cameras,
+    then stand tall for the eye scanner.
+  gemMaterial: {fileID: 2100000, guid: 335a358053fc668439635fbcfd681a6b, type: 2}

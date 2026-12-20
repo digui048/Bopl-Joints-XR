@@ -36,6 +36,14 @@ namespace BoplJoints.Exercises
         [SerializeField] private string downHint;
         [SerializeField] private string upHint;
 
+        [Header("Heist mission")]
+        [Tooltip("Gem stolen at the end of the mission, for example \"Red Ruby\".")]
+        [SerializeField] private string gemName;
+        [Tooltip("Story shown before the steps ({leg} = left or right).")]
+        [TextArea(2, 4)]
+        [SerializeField] private string briefing;
+        [SerializeField] private Material gemMaterial;
+
         public int Level => level;
         public string DisplayName => displayName;
         public int NhsExerciseNumber => nhsExerciseNumber;
@@ -47,5 +55,8 @@ namespace BoplJoints.Exercises
         public int DefaultSets => defaultSets;
         public string DownHint => downHint;
         public string UpHint => upHint;
+        public string GemName => gemName;
+        public string Briefing => briefing;
+        public Material GemMaterial => gemMaterial;
     }
 }

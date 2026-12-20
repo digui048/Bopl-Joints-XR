@@ -4652,6 +4652,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 213533226}
     m_Modifications:
+    - target: {fileID: 1242988229269272978, guid: 85014659697deaf4db2f2563dde5d394, type: 3}
+      propertyPath: head
+      value: 
+      objectReference: {fileID: 209300696}
     - target: {fileID: 6911895991754222400, guid: 85014659697deaf4db2f2563dde5d394, type: 3}
       propertyPath: m_Name
       value: Gem
@@ -4706,6 +4710,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 9076653005672928435, guid: 85014659697deaf4db2f2563dde5d394, type: 3}
   m_PrefabInstance: {fileID: 261695209}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &261695211 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1242988229269272978, guid: 85014659697deaf4db2f2563dde5d394, type: 3}
+  m_PrefabInstance: {fileID: 261695209}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53c2aeab5efc1b449a7bb2bc51890fa5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoplJoints.Heist.GemPickup
 --- !u!1 &269747316
 GameObject:
   m_ObjectHideFlags: 0
@@ -8501,6 +8516,7 @@ MonoBehaviour:
   ride: {fileID: 860583014}
   chair: {fileID: 860583013}
   calibration: {fileID: 1042482597}
+  gem: {fileID: 261695211}
   instructionsPanel: {fileID: 539968643}
   instructionsTitle: {fileID: 1253694077}
   instructionsSubtitle: {fileID: 1162798837}

@@ -21,7 +21,12 @@ MonoBehaviour:
   - Using both legs, slowly lower yourself down to the chair.
   - Use your working leg to stand up again.
   singleLeg: 1
+  platformStaysStill: 0
   defaultRepetitions: 8
   defaultSets: 3
   downHint: Sit down slowly using both legs
   upHint: Stand up using your {leg} leg
+  gemName: Green Emerald
+  briefing: The Green Emerald waits in the vault. Get low under the lasers and cameras,
+    then stand up on your {leg} leg for the scanner.
+  gemMaterial: {fileID: 2100000, guid: 57ca8ac463a1ef140bf43e19efed834d, type: 2}

@@ -27,3 +27,7 @@ MonoBehaviour:
   defaultSets: 3
   downHint: On your {leg} leg, touch the chair. Don't sit down.
   upHint: Stand back up on your {leg} leg
+  gemName: Blue Sapphire
+  briefing: The Blue Sapphire waits in the vault. On your {leg} leg, get low while
+    the lasers and cameras sweep over you, then stand tall for the scanner.
+  gemMaterial: {fileID: 2100000, guid: 7a2a6b3652dd32246bc8e198d04461a8, type: 2}

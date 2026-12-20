@@ -13,11 +13,12 @@ namespace BoplJoints.Exercises
     /// Runs one exercise from start to end: instructions, sets with the pace guide, rests between sets,
     /// pause at any moment and a summary with a knee check. Completing every set unlocks the next level,
     /// unless the player reports pain. The player always decides when to go on.
-    /// With a platform ride, rests happen in the safe rooms and the exercise ends in the gem room.
+    /// With a platform ride, each level is a heist mission: rests happen in the safe rooms, and after the last set
+    /// the player takes the gem with their hand in the gem room. The gem is the only reward of the mission.
     /// </summary>
     public class ExerciseSession : MonoBehaviour
     {
-        private enum State { Idle, Instructions, Exercising, Travelling, Resting, Summary }
+        private enum State { Idle, Instructions, Exercising, Travelling, TakingGem, Resting, Summary }
 
         [Header("Systems")]
         [SerializeField] private MenuController menu;
@@ -29,6 +30,7 @@ namespace BoplJoints.Exercises
         [SerializeField] private PlatformRide ride;
         [SerializeField] private PlatformChair chair;
         [SerializeField] private CalibrationController calibration;
+        [SerializeField] private GemPickup gem;
 
         [Header("Instructions")]
         [SerializeField] private GameObject instructionsPanel;
@@ -67,6 +69,7 @@ namespace BoplJoints.Exercises
         private bool paused;
         private ExerciseRequest request;
         private int completedSets;
+        private bool gemTaken;
 
         private void OnEnable()
         {
@@ -118,6 +121,7 @@ namespace BoplJoints.Exercises
 
             request = newRequest;
             completedSets = 0;
+            gemTaken = false;
             paused = false;
             StopMovement();
             if (ride != null) ride.Prepare(request);
@@ -125,12 +129,23 @@ namespace BoplJoints.Exercises
             guide.gameObject.SetActive(false);
 
             var ex = request.Exercise;
-            instructionsTitle.text = $"Level {ex.Level}: {ex.DisplayName}";
-            instructionsSubtitle.text = $"NHS exercise {ex.NhsExerciseNumber} · {request.Sets} sets of {request.Repetitions} repetitions";
+            if (gem != null)
+            {
+                gem.ResetGem();
+                gem.SetLook(ex.GemMaterial);
+            }
+            bool mission = IsMission;
+            instructionsTitle.text = mission ? $"Mission {ex.Level}: The {ex.GemName}" : $"Level {ex.Level}: {ex.DisplayName}";
+            string dose = $"{Count(request.Sets, "set")} of {Count(request.Repetitions, "repetition")}";
+            instructionsSubtitle.text = mission
+                ? $"{ex.DisplayName} · NHS exercise {ex.NhsExerciseNumber}"
+                : $"NHS exercise {ex.NhsExerciseNumber} · {dose}";
             var steps = new StringBuilder();
+            if (mission && !string.IsNullOrEmpty(ex.Briefing)) steps.AppendLine($"<i>{Hint(ex.Briefing)}</i>").AppendLine("<size=40%> </size>");
             for (int i = 0; i < ex.Steps.Length; i++) steps.AppendLine($"{i + 1}. {ex.Steps[i]}");
             instructionsSteps.text = steps.ToString().TrimEnd();
-            instructionsLeg.text = ex.SingleLeg ? $"Working leg: {LegName()}" : "Use both legs";
+            string legs = ex.SingleLeg ? $"Working leg: {LegName()}" : "Use both legs";
+            instructionsLeg.text = mission ? $"{dose} · {legs}" : legs;
 
             state = State.Instructions;
             ShowPanel(instructionsPanel);
@@ -176,10 +191,25 @@ namespace BoplJoints.Exercises
         {
             completedSets = request.Sets;
             StopMovement();
-            counter.ShowMessage("Exercise complete!");
-            if (ride == null) { ShowSummary(true); return; }
+            if (ride == null) { counter.ShowMessage("Exercise complete!"); ShowSummary(true); return; }
+            counter.ShowMessage(IsMission ? "All checkpoints cleared! To the vault..." : "Exercise complete!");
             state = State.Travelling;
-            ride.RideToGem(() => ShowSummary(true));
+            ride.RideToGem(OfferGem);
+        }
+
+        // The gem floats to the player, who takes it with a hand or a controller.
+        private void OfferGem()
+        {
+            if (gem == null || !IsMission) { ShowSummary(true); return; }
+            state = State.TakingGem;
+            guide.gameObject.SetActive(false);
+            counter.ShowMessage("Take the gem with your hand");
+            gem.Offer(() =>
+            {
+                gemTaken = true;
+                counter.ShowMessage("You got the gem!");
+                ShowSummary(true);
+            });
         }
 
         private void ShowSummary(bool allSetsDone)
@@ -187,8 +217,11 @@ namespace BoplJoints.Exercises
             StopMovement();
             state = State.Summary;
             int reps = completedSets * request.Repetitions;
-            summaryTitle.text = allSetsDone ? "Well done!" : "Session finished";
-            summaryDetails.text = $"You completed {completedSets} of {request.Sets} sets ({reps} repetitions).";
+            string gemName = request.Exercise.GemName;
+            summaryTitle.text = gemTaken ? "Mission complete!" : allSetsDone ? "Well done!" : "Session finished";
+            summaryDetails.text = (gemTaken ? $"You stole the {gemName}! " : string.Empty)
+                + $"You completed {completedSets} of {Count(request.Sets, "set")} ({Count(reps, "repetition")})."
+                + (!allSetsDone && IsMission ? $" The {gemName} will wait for you." : string.Empty);
             kneeQuestion.SetActive(true);
             summaryFeedback.text = string.Empty;
             summaryMenuButton.gameObject.SetActive(false);
@@ -230,6 +263,7 @@ namespace BoplJoints.Exercises
             StopMovement();
             counter.Hide();
             guide.gameObject.SetActive(false);
+            if (gem != null) gem.ResetGem();
             if (ride != null) ride.ReturnToStart();
             ShowPanel(null);
             menu.ShowMain();
@@ -252,18 +286,21 @@ namespace BoplJoints.Exercises
         {
             paused = true;
             StopMovement();
+            if (gem != null) gem.SetPaused(true);
             ShowPanel(pausePanel);
         }
 
         private void Resume()
         {
             paused = false;
+            if (gem != null) gem.SetPaused(false);
             switch (state)
             {
                 case State.Instructions: ShowPanel(instructionsPanel); break;
                 case State.Resting: ShowPanel(restPanel); break;
                 case State.Exercising: ShowPanel(null); StartMovement(); break;
                 case State.Travelling: ShowPanel(null); ride.ResumeTravel(); break;
+                case State.TakingGem: ShowPanel(null); break;
             }
         }
 
@@ -282,6 +319,11 @@ namespace BoplJoints.Exercises
             tracker.Stop();
             if (ride != null) ride.Pause();
         }
+
+        private static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
+
+        // A heist level: the exercise has a gem to steal at the end of the corridor.
+        private bool IsMission => ride != null && !string.IsNullOrEmpty(request.Exercise.GemName);
 
         private string LegName() => request.AffectedKnee == KneeSide.Left ? "left" : "right";
 
